@@ -1,0 +1,406 @@
+﻿<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PULSO-8</title>
+<style>
+:root{--txt:#eef1f6;--dim:#8b93a7;--c:#ff9d42}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+body{background:radial-gradient(1200px 700px at 50% -10%,#262a45,#0a0b12 70%) fixed;color:var(--txt);font:12px/1.3 "Avenir Next",system-ui,sans-serif;min-height:100vh;padding:14px 0}
+main{width:1500px;margin:0 auto;position:relative;display:grid;grid-template-columns:1156px 1fr;column-gap:12px;padding:20px 22px;border-radius:22px;background:linear-gradient(180deg,#1c1e2c,#12131d);border:1px solid #34374d;box-shadow:0 30px 80px #000a,inset 0 1px 0 #ffffff14}
+header,footer,#file{grid-column:1/-1}
+#s-pb{--c:#ffd84d;grid-column:2;grid-row:2/span 4;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto repeat(8,1fr) auto;gap:4px;margin-bottom:12px}
+#s-pb h2,#s-pb #unplug{grid-column:1/-1}
+.screen,.row{grid-column:1}
+.jack{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:9px;cursor:pointer;touch-action:none;font-size:9px;color:var(--dim);text-align:center;text-transform:uppercase}
+.jack i{width:26px;height:26px;border-radius:50%;background:radial-gradient(#000 0 34%,#777d93 36% 52%,#3a3e55 54%);position:relative;z-index:1}
+.jack.out{background:#ffffff14;color:var(--txt)}
+.jack:hover i,.jack.sel i,.jack:focus-visible i{box-shadow:0 0 0 3px var(--c),0 0 12px var(--c)}
+#cables{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:2}
+#cables path{fill:none;stroke-width:5;stroke-linecap:round;opacity:.72}
+
+header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+h1{font-size:30px;font-weight:800;letter-spacing:.22em;background:linear-gradient(90deg,#38e1ff,#b57bff,#ff5d8f,#ff9d42);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1+small{margin-right:auto;color:var(--dim);letter-spacing:.35em;font-size:10px}
+button,select{background:linear-gradient(#2e3145,#222434);color:var(--txt);border:1px solid #42465f;border-radius:9px;padding:9px 15px;font:inherit;font-weight:600;cursor:pointer}
+button:hover,select:hover{border-color:#7a80a3}
+button:focus-visible,select:focus-visible,.dial:focus-visible{outline:2px solid var(--c)}
+button:disabled{opacity:.35;cursor:default}#live.on{background:#ffd84d;color:#1a1502}#dev{max-width:190px}
+#midi.on{background:#38e1ff;color:#04171c}
+.learn [data-m]{outline:1px dashed #38e1ff88;outline-offset:2px;border-radius:9px;cursor:crosshair}
+.learn [data-m].pick{outline:3px solid #38e1ff;box-shadow:0 0 16px #38e1ff}
+.learn [data-m][data-cc]::after{content:attr(data-cc);display:block;font-size:9px;font-weight:700;color:#38e1ff;white-space:nowrap}
+.learn .led[data-cc]::after{color:inherit;margin-left:4px}
+#midimsg{grid-column:1/-1;color:#38e1ff;text-align:center;min-height:16px;font-size:12px}
+[hidden]{display:none!important}select{appearance:none;-webkit-appearance:none;text-align:center}
+#run{min-width:110px}#run.on{background:linear-gradient(#ffb567,#ff7a2f);color:#1a0d02;border-color:#ffc48a;box-shadow:0 0 22px #ff8a3d88}
+.screen{position:relative;margin-bottom:14px}
+canvas{width:100%;height:120px;display:block;border-radius:14px;background:#070910;border:1px solid #2b2f44;box-shadow:inset 0 0 30px #000}
+.row{display:flex;gap:12px;margin-bottom:12px}
+section{--c:#ff9d42;position:relative;border-radius:16px;padding:12px 10px 10px;display:flex;justify-content:space-around;align-items:flex-start;flex-wrap:wrap;gap:12px 4px;align-content:flex-start;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 11%,#191b28),#161824 70%);border:1px solid color-mix(in srgb,var(--c) 30%,#262a3c)}
+section h2{width:100%;font-size:11px;letter-spacing:.3em;color:var(--c);font-weight:700;padding-left:4px}
+#s-osc{--c:#38e1ff}#s-mix{--c:#b57bff}#s-vcf{--c:#ff5d8f}#s-vca{--c:#ff9d42}#s-seq{--c:#7dffb2}
+.k{width:74px;text-align:center}
+.dial{width:58px;height:58px;margin:0 auto 3px;cursor:ns-resize;touch-action:none;border-radius:50%}
+.dial svg{display:block;width:100%;height:100%;overflow:visible}
+.track{fill:none;stroke:#2c3044;stroke-width:4;stroke-linecap:round}
+.val{fill:none;stroke:var(--c);stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--c))}
+.ptr{stroke:#fff;stroke-width:2.6;stroke-linecap:round}
+.k span{display:block;font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.k output{display:block;font-size:11px;font-weight:600;height:15px;font-variant-numeric:tabular-nums}
+.sw{width:94px;text-align:center}
+.sw>span{display:block;font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.seg{display:flex;flex-direction:column;gap:3px;background:#0c0d15;border-radius:9px;padding:3px}
+.seg button{padding:4px 2px;font-size:10px;border:0;background:none;color:var(--dim);border-radius:6px}
+.seg button.on{background:var(--c);color:#0b0c12;box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent)}
+#s-seq{flex:1;flex-wrap:nowrap;gap:8px}
+.step{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;border-radius:12px;background:#0f111b;border:1px solid #252938;transition:border-color .05s}
+.step.now{border-color:var(--c);box-shadow:0 0 18px #7dffb255,inset 0 0 18px #7dffb222}
+.led{width:80%;height:22px;border-radius:7px;cursor:pointer;margin-bottom:6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:#0b0c12;background:color-mix(in srgb,var(--c) calc(var(--v)*70% + 8%),#1c1f2d)}
+.step.now .led{background:#fff;box-shadow:0 0 16px var(--c)}
+#s-vcf .k,#s-vca .k{width:68px}#s-vcf .sw,#s-vca .sw{width:82px}#s-mix .k{width:64px}
+footer{color:var(--dim);margin-top:4px;font-size:11px;text-align:center}
+</style></head><body><main>
+<header><h1>PULSO-8</h1><small>PERCUSSION SYNTH</small>
+<select id="preset" aria-label="Preset"></select>
+<select id="sync" aria-label="Sync con la DAW" hidden><option value="0">Sync: libero</option><option value="1">Sync DAW 1/8</option><option value="2" selected>Sync DAW 1/16</option><option value="3">Sync DAW 1/32</option></select>
+<button id="save">Salva</button><button id="load">Carica</button>
+<button id="midi">MIDI learn</button><button id="midiclr" hidden>Azzera MIDI</button>
+<button id="live">Ingresso audio</button><select id="dev" aria-label="Scheda audio in ingresso" hidden></select>
+<button id="run">▶ Run</button><button id="trig">Trigger</button><button id="adv">Advance</button></header>
+<section id="s-pb"><h2>PATCHBAY</h2><button id="unplug">Stacca tutti</button></section>
+<div class="screen"><canvas id="scope" width="2312" height="240"></canvas></div>
+<div class="row"><section style="flex:1" id="s-osc"><h2>OSCILLATORI</h2></section></div>
+<div class="row"><section style="flex:0 0 236px" id="s-mix"><h2>MIXER</h2></section><section style="flex:8" id="s-vcf"><h2>FILTRO</h2></section><section style="flex:5" id="s-vca"><h2>AMPLI · TEMPO</h2></section></div>
+<div class="row"><section style="flex:1" id="s-seq"></section></div>
+<footer>Trascina le manopole in verticale (Shift = fine, doppio clic = reset) · Spazio: Run/Stop · T: Trigger · A: Advance (a sequencer fermo) · clic sul numero: vai a quello step · Cavi: trascina da un jack all’altro (o due clic), clic su un ingresso collegato per staccarlo</footer>
+<div id="midimsg" role="status"></div>
+<input type="file" id="file" accept=".json" hidden>
+<svg id="cables"></svg>
+</main>
+<script type="text/worklet" id="worklet-src">
+class P extends AudioWorkletProcessor{
+  constructor(o){super();
+    const m=new WebAssembly.Module(o.processorOptions.wasm);
+    this.x=new WebAssembly.Instance(m,{}).exports;this.x.init(sampleRate);this.last=-1;
+    this.port.onmessage=e=>{const [f,...a]=e.data;this.x[f](...a)};
+  }
+  process(ins,outs){
+    const ch=outs[0],n=ch[0].length,inp=ins[0]&&ins[0][0];
+    this.x.live(inp?1:0);
+    if(inp)new Float32Array(this.x.memory.buffer,this.x.input(),n).set(inp);
+    const ptr=this.x.process(n);
+    const b=new Float32Array(this.x.memory.buffer,ptr,n);
+    for(const c of ch)c.set(b);
+    const s=this.x.step()+8*this.x.running();if(s!==this.last){this.last=s;this.port.postMessage(s)}
+    return true;
+  }
+}
+registerProcessor('pulso8',P);
+</script>
+<script>
+const WASM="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";
+// [id, sezione, nome, min, max, default, scala, unita]
+const K=[
+ [0,'osc','VCO 1 freq',10,10000,55,'log','Hz'],[2,'osc','VCO 1 onda',0,1,0,['TRI','QUADRA']],
+ [1,'osc','VCO 2 freq',10,10000,82,'log','Hz'],[3,'osc','VCO 2 onda',0,1,0,['TRI','QUADRA']],
+ [4,'osc','EG > VCO 1',-1,1,.3,'lin','%'],[5,'osc','EG > VCO 2',-1,1,0,'lin','%'],
+ [6,'osc','VCO decay',.01,10,.08,'log','s'],[7,'osc','Hard sync',0,1,0,['OFF','ON']],
+ [8,'osc','FM 1 > 2',0,1,0,'lin','%'],[9,'osc','Seq pitch',0,2,0,['VCO 1+2','OFF','VCO 2']],
+ [10,'mix','VCO 1',0,1,.8,'lin','%'],[11,'mix','VCO 2',0,1,0,'lin','%'],[12,'mix','Noise',0,1,0,'lin','%'],
+ [13,'vcf','Cutoff',20,20000,800,'log','Hz'],[14,'vcf','Resonance',0,1,.2,'lin','%'],[15,'vcf','Modo',0,1,0,['PASSA BASSO','PASSA ALTO']],
+ [16,'vcf','VCF decay',.01,10,.25,'log','s'],[17,'vcf','EG > cutoff',-1,1,.3,'lin','%'],[18,'vcf','Noise > VCF',0,1,0,'lin','%'],
+ [19,'vca','VCA decay',.01,10,.4,'log','s'],[20,'vca','Attacco',0,1,0,['FAST','SLOW']],
+ [22,'vca','Tempo',.7,700,8,'log','Hz'],[21,'vca','Volume',0,1,.6,'lin','%']];
+const P={'Kick':{},
+ 'Tom':{0:110,4:.2,6:.15,19:.5,13:1500},
+ 'Rullante':{0:190,10:.4,12:.9,13:3000,19:.2,16:.12,4:.15},
+ 'Hi-hat':{10:0,12:1,15:1,13:7000,14:.35,19:.07,16:.05,17:0,22:14},
+ 'Basso':{0:55,1:55.4,2:1,10:.7,11:.6,4:0,13:220,14:.55,16:.2,17:.5,19:.3},
+ 'Campana FM':{0:523,1:311,8:.45,11:.9,10:0,4:0,13:12000,17:0,19:1.6},
+ 'Zap sync':{1:220,7:1,10:0,11:.9,5:.6,6:.3,13:5000,19:.35},
+ 'Patch: melodia nel filtro':{9:1,10:.45,14:.92,13:600,17:0,18:.85,19:.3},
+ 'Patch: decay dinamico':{0:90,13:2500,19:.25},
+ 'Patch: tempo elastico':{0:70,6:.3,4:.25,19:.15},
+ 'Patch: feedback':{0:45,12:.6,13:900,14:.6,19:.5}};
+// patch ricavate da idee pubblicate online (Voltpages, manuale DFAM, Patch Library)
+Object.assign(P,{
+ 'Web: filtro percussivo':{9:1,10:0,11:0,12:0,13:320,14:.85,17:.6,16:.04,18:1,19:.25},
+ 'Web: FM Toys':{0:220,1:330,3:1,8:.7,9:2,10:.6,11:.6,13:6000,18:.5,19:.3},
+ 'Web: hi-hat variabili':{9:1,10:0,11:0,12:1,13:5000,14:.3,15:1,19:.32,16:.06,17:0},
+ 'Web: talking drum':{0:110,1:165,9:2,10:.6,11:0,13:630,14:.2,18:1,19:.3},
+ 'Web: ritmo che cambia':{0:80,1:13,4:.3,9:0,10:.8,13:1800,19:.3}});
+// ingresso: uscita
+const PP={'Patch: melodia nel filtro':{8:8},'Patch: decay dinamico':{3:7,5:7},'Patch: tempo elastico':{12:3},'Patch: feedback':{4:0},
+ 'Web: filtro percussivo':{8:8},'Web: FM Toys':{8:5},'Web: hi-hat variabili':{3:8},'Web: talking drum':{8:5},'Web: ritmo che cambia':{2:5}};
+const PSTEPS={'Patch: melodia nel filtro':[0,.25,.58,.25,1,.58,-.17,.83],
+ 'Web: filtro percussivo':[0,.58,1,-.42,.25,1.25,-.17,.75],
+ 'Web: FM Toys':[0,.58,-.42,1,.25,-.17,.75,1.25],
+ 'Web: hi-hat variabili':[-3,-1.5,-2.5,-.5,-3,-2,-1,0],
+ 'Web: talking drum':[0,1.5,.5,2.25,-.5,1,2,.25],
+ 'Web: ritmo che cambia':[0,0,.58,0,-.42,0,.25,1]};
+const $=id=>document.getElementById(id), KEY='pulso8';
+const def=()=>({p:Object.fromEntries(K.map(k=>[k[0],k[5]])),
+  pitch:[0,0,0,0,0,0,0,0],vel:[1,.5,.7,.5,.9,.5,.7,.6],patch:{}});
+let S=def(); try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)S={patch:{},...s}}catch{}
+let node,ctx,an,running=false,starting;
+// dentro il plugin JUCE il motore e' in C++: i messaggi vanno al processore
+const PLUGIN=!!window.__JUCE__?.backend;
+const send=(...m)=>PLUGIN?window.__JUCE__.backend.emitEvent('msg',{m}):node&&node.port.postMessage(m);
+const persist=()=>{if(PLUGIN)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const draws=[];
+
+const pt=a=>[30+27*Math.sin(a*Math.PI/180),30-27*Math.cos(a*Math.PI/180)].map(n=>n.toFixed(2)).join(' ');
+const arc=(a,b)=>`M${pt(a)}A27 27 0 ${b-a>180?1:0} 1 ${pt(b)}`;
+document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute"><radialGradient id="cap" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#585d78"/><stop offset=".55" stop-color="#2b2e42"/><stop offset="1" stop-color="#161826"/></radialGradient></svg>');
+function knob(parent,label,min,max,dflt,scale,unit,get,set){
+  const el=document.createElement('div');el.className='k';
+  el.innerHTML=`<div class="dial" tabindex="0" role="slider" aria-label="${label}"><svg viewBox="0 0 60 60"><path class="track"/><path class="val"/><circle cx="30" cy="30" r="20" fill="url(#cap)" stroke="#05060a" stroke-width="1.5"/><line class="ptr" x1="30" y1="23" x2="30" y2="13"/></svg></div><span>${label}</span><output></output>`;
+  parent.appendChild(el);
+  const d=el.firstChild,log=scale==='log';
+  const toN=v=>log?Math.log(v/min)/Math.log(max/min):(v-min)/(max-min);
+  const fromN=n=>log?min*Math.pow(max/min,n):min+n*(max-min);
+  const [track,val,,ptr]=d.firstChild.children;track.setAttribute('d',arc(-135,135));
+  const zero=!log&&min<0?0:-135;
+  const show=()=>{const v=get(),an=-135+270*toN(v);ptr.setAttribute('transform',`rotate(${an} 30 30)`);
+    val.setAttribute('d',Math.abs(an-zero)<1?'':arc(Math.min(an,zero),Math.max(an,zero)));
+    let t;if(unit==='Hz')t=v>=1000?(v/1000).toFixed(2)+' kHz':v.toFixed(v<20?1:0)+' Hz';
+    else if(unit==='s')t=v<1?Math.round(v*1000)+' ms':v.toFixed(1)+' s';
+    else if(unit==='oct')t=(v>0?'+':'')+(v*12).toFixed(1)+' st';
+    else t=Math.round(v*100)+'%';
+    el.lastChild.textContent=t;d.setAttribute('aria-valuetext',t)};
+  const put=n=>{set(fromN(Math.min(1,Math.max(0,n))));show();persist()};
+  let y;const gest=on=>{if(PLUGIN)send('gesture',el.dataset.m,on)};d.onpointerup=d.onpointercancel=()=>gest(0);
+  d.onpointerdown=e=>{gest(1);y=e.clientY;d.setPointerCapture(e.pointerId);d.focus()};
+  d.onpointermove=e=>{if(!d.hasPointerCapture(e.pointerId))return;put(toN(get())+(y-e.clientY)/(e.shiftKey?1200:200));y=e.clientY};
+  d.ondblclick=()=>put(toN(dflt));
+  d.addEventListener('wheel',e=>{e.preventDefault();put(toN(get())-Math.sign(e.deltaY)*(e.shiftKey?.003:.025))},{passive:false});
+  d.onkeydown=e=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();put(toN(get())+s*(e.shiftKey?.002:.02))}};
+  el.midi=v=>put(v/127);
+  draws.push(show);show();
+  return el;
+}
+for(const [id,sec,label,min,max,dflt,scale,unit] of K){
+  const parent=$('s-'+sec);
+  if(Array.isArray(scale)){
+    const el=document.createElement('div');el.className='sw';el.innerHTML=`<span>${label}</span><div class="seg">${scale.map(n=>`<button>${n}</button>`).join('')}</div>`;parent.appendChild(el);
+    const bs=[...el.querySelectorAll('button')],show=()=>bs.forEach((b,i)=>{b.classList.toggle('on',i===S.p[id]);b.setAttribute('aria-pressed',i===S.p[id])});
+    el.dataset.m='s'+id;el.midi=(v,note)=>{const i=note?(S.p[id]+1)%bs.length:Math.min(bs.length-1,Math.floor(v*bs.length/128));if(i!==S.p[id])bs[i].onclick()};
+    bs.forEach((b,i)=>b.onclick=()=>{S.p[id]=i;show();send('set',id,i);persist()});
+    draws.push(show);show();
+  }else knob(parent,label,min,max,dflt,scale,unit,()=>S.p[id],v=>{S.p[id]=v;send('set',id,v)}).dataset.m='p'+id;
+}
+const steps=[];
+for(let i=0;i<8;i++){
+  const c=document.createElement('div');c.className='step';
+  c.innerHTML=`<div class="led" title="Vai a questo step">${i+1}</div>`;const lit=()=>c.style.setProperty('--v',S.vel[i]);draws.push(lit);lit();$('s-seq').appendChild(c);steps.push(c);
+  const st=()=>send('setStep',i,S.pitch[i],S.vel[i]);
+  knob(c,'Pitch',-5,5,0,'lin','oct',()=>S.pitch[i],v=>{S.pitch[i]=Math.round(v*12)/12;st()}).dataset.m='pitch'+i;
+  knob(c,'Velocity',0,1,1,'lin','%',()=>S.vel[i],v=>{S.vel[i]=v;lit();st()}).dataset.m='vel'+i;
+  c.firstChild.onclick=async()=>{await start();if(running)return;let n=(i-cur+8)%8;while(n--)send('advance');cur=i;mark(i)};
+}
+let cur=7;const mark=i=>steps.forEach((s,j)=>s.classList.toggle('now',i===j));
+function pushAll(){for(const k of K)send('set',k[0],S.p[k[0]]);for(let i=0;i<8;i++)send('setStep',i,S.pitch[i],S.vel[i]);for(let i=0;i<15;i++)send('patch',i,S.patch[i]??-1)}
+function refresh(){draws.forEach(f=>f());pushAll();persist();drawCables()}
+
+async function start(){
+  if(PLUGIN)return;
+  if(starting){await starting;return ctx.resume()}
+  starting=(async()=>{
+    ctx=new AudioContext({latencyHint:'interactive'});
+    const src=$('worklet-src').textContent;
+    try{await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'text/javascript'})))}
+    catch{await ctx.audioWorklet.addModule('data:text/javascript,'+encodeURIComponent(src))}
+    const wasm=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
+    node=new AudioWorkletNode(ctx,'pulso8',{numberOfInputs:1,outputChannelCount:[2],processorOptions:{wasm}});
+    node.port.onmessage=e=>{cur=e.data&7;mark(cur);setRunUI(e.data>7)};
+    an=ctx.createAnalyser();an.fftSize=4096;node.connect(an);an.connect(ctx.destination);
+    pushAll();scope();window.p8={ctx,an};
+  })();
+  await starting;return ctx.resume();
+}
+function scope(){
+  const c=$('scope'),g=c.getContext('2d'),b=new Float32Array(an.fftSize),W=c.width,H=c.height;
+  const gr=g.createLinearGradient(0,0,W,0);['#38e1ff','#b57bff','#ff5d8f','#ff9d42'].forEach((k,i)=>gr.addColorStop(i/3,k));
+  (function f(){an.getFloatTimeDomainData(b);g.globalCompositeOperation='source-over';g.fillStyle='rgba(7,9,16,.38)';g.fillRect(0,0,W,H);
+    g.fillStyle='#ffffff12';for(let x=0;x<W;x+=W/16)g.fillRect(x,0,2,H);g.fillRect(0,H/2,W,2);
+    let s=0;for(let i=1;i<2000;i++)if(b[i-1]<0&&b[i]>=0){s=i;break}
+    g.strokeStyle=gr;g.lineJoin='round';g.globalCompositeOperation='lighter';
+    for(const [w,al] of [[12,.18],[3,1]]){g.lineWidth=w;g.globalAlpha=al;g.beginPath();
+      for(let x=0;x<=W;x+=2){const v=b[s+Math.floor(x*1999/W)];g.lineTo(x,H/2-v*H*1.05)}g.stroke()}
+    g.globalAlpha=1;requestAnimationFrame(f)})();
+}
+function setRunUI(r){if(r===running)return;running=r;$('trig').disabled=$('adv').disabled=r;$('run').classList.toggle('on',r);$('run').textContent=r?'■ Stop':'▶ Run'}
+async function toggle(){await start();const r=!running;send('run',r?1:0);setRunUI(r)}
+$('run').onclick=toggle;
+$('trig').onclick=async()=>{await start();send('trigger')};
+$('adv').onclick=async()=>{await start();send('advance')};
+addEventListener('keydown',e=>{
+  if(e.repeat||e.metaKey||e.ctrlKey)return;
+  if(e.code==='Space'){e.preventDefault();toggle()}
+  else if(e.key==='t')$('trig').click();else if(e.key==='a')$('adv').click();
+});
+// i bottoni non devono tenere il focus, altrimenti Spazio li riattiva
+addEventListener('click',e=>e.target.closest('button')?.blur());
+const sel=$('preset');sel.innerHTML='<option value="">Preset suono…</option>'+[['Suoni',n=>!n.includes(':')],['Patchbay',n=>n.startsWith('Patch:')],['Patchbay dal web',n=>n.startsWith('Web:')]]
+  .map(([g,f])=>`<optgroup label="${g}">${Object.keys(P).filter(f).map(n=>`<option value="${n}">${n.replace(/^(Web|Patch): /,'')}</option>`).join('')}</optgroup>`).join('');
+sel.onchange=()=>{const n=sel.value;if(!n)return;const d=def();
+  for(const k of K)if(k[0]!==21&&k[0]!==22)S.p[k[0]]=d.p[k[0]];
+  Object.assign(S.p,P[n]);S.patch={...PP[n]};if(PSTEPS[n])S.pitch=[...PSTEPS[n]];refresh();sel.blur()};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='pulso8-pattern.json';a.click()};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{try{const s=JSON.parse(await e.target.files[0].text());
+  const d=def();S={p:{...d.p,...s.p},pitch:s.pitch.slice(0,8),vel:s.vel.slice(0,8),patch:{...s.patch}};refresh()}catch{alert('File non valido')}e.target.value=''};
+
+// ---- patchbay ----
+const INS=['Trigger','VCA CV','Velocity','VCA decay','Ext audio','VCF decay','Noise level','VCO decay','VCF mod','VCO 1 CV','1>2 FM amt','VCO 2 CV','Tempo','Run/Stop','Adv/Clock'];
+const OUTS=['VCA','VCA EG','VCF EG','VCO EG','VCO 1','VCO 2','Trigger','Velocity','Pitch'];
+const COL=['#38e1ff','#b57bff','#ff5d8f','#ff9d42','#7dffb2','#ffd84d','#ff6b5d','#6b8cff','#e8ecf4'];
+// come sul pannello hardware: 3 colonne x 8 righe, numeri negativi = uscite (-1-n)
+const LAYOUT=[0,1,-1, 2,3,-2, 4,5,-3, 6,7,-4, 8,9,-5, 10,11,-6, 12,13,-7, 14,-9,-8];
+const jacks={};let drag=null,armed=null,ghost=null;
+for(const c of LAYOUT){
+  const out=c<0,n=out?-1-c:c,el=document.createElement('div');
+  el.className='jack'+(out?' out':'');el.tabIndex=0;el.dataset.j=(out?'o':'i')+n;
+  el.innerHTML=`<i></i>${out?OUTS[n]:INS[n]}`;$('s-pb').insertBefore(el,$('unplug'));jacks[el.dataset.j]=el;
+  el.onpointerdown=e=>{e.preventDefault();drag={from:el.dataset.j,moved:false,x:e.clientX,y:e.clientY}};
+  el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();tap(el.dataset.j)}};
+}
+const main=document.querySelector('main');
+function center(el){const i=el.firstChild;let x=i.offsetWidth/2,y=i.offsetHeight/2,n=i;while(n&&n!==main){x+=n.offsetLeft;y+=n.offsetTop;n=n.offsetParent}return[x,y]}
+const curve=([x1,y1],[x2,y2])=>{const s=40+Math.hypot(x2-x1,y2-y1)*.25;return`M${x1} ${y1}C${x1-20} ${y1+s} ${x2-20} ${y2+s} ${x2} ${y2}`};
+function drawCables(){
+  const svg=$('cables');svg.setAttribute('width',main.offsetWidth);svg.setAttribute('height',main.offsetHeight);
+  svg.innerHTML='';
+  for(const [i,o] of Object.entries(S.patch)){
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d',curve(center(jacks['o'+o]),center(jacks['i'+i])));p.setAttribute('stroke',COL[o]);
+    svg.appendChild(p);
+  }
+}
+function unplug(i){delete S.patch[i];send('patch',+i,-1);persist();drawCables()}
+function connect(a,b){
+  if(a[0]===b[0])return false;
+  const [i,o]=a[0]==='i'?[a.slice(1),b.slice(1)]:[b.slice(1),a.slice(1)];
+  S.patch[i]=+o;send('patch',+i,+o);persist();drawCables();return true;
+}
+function arm(j){if(armed)jacks[armed].classList.remove('sel');armed=j;if(j)jacks[j].classList.add('sel')}
+function tap(j){
+  start();
+  if(armed&&armed!==j&&connect(armed,j))arm(null);
+  else if(j[0]==='i'&&j.slice(1) in S.patch){unplug(j.slice(1));arm(null)}
+  else arm(armed===j?null:j);
+}
+addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
+  drag.moved=true;const r=main.getBoundingClientRect(),k=main.offsetWidth/r.width;
+  if(!ghost){ghost=document.createElementNS('http://www.w3.org/2000/svg','path');ghost.setAttribute('stroke','#fff');ghost.style.pointerEvents='none'}
+  ghost.setAttribute('d',curve(center(jacks[drag.from]),[(e.clientX-r.left)*k,(e.clientY-r.top)*k]));$('cables').appendChild(ghost);
+});
+addEventListener('pointerup',e=>{
+  if(!drag)return;
+  const {from,moved}=drag;drag=null;ghost?.remove();ghost=null;
+  if(!moved)return tap(from);
+  const to=document.elementFromPoint(e.clientX,e.clientY)?.closest('.jack')?.dataset.j;
+  if(to){start();connect(from,to)}
+});
+$('unplug').onclick=()=>{S.patch={};for(let i=0;i<15;i++)send('patch',i,-1);persist();drawCables();arm(null)};
+
+// ---- ingresso audio dal vivo (va in EXT AUDIO) ----
+let stream,srcNode;
+function liveOff(){stream?.getTracks().forEach(t=>t.stop());srcNode?.disconnect();stream=srcNode=null;$('live').classList.remove('on');$('dev').hidden=true}
+async function liveOn(deviceId){
+  await start();liveOff();
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:deviceId?{exact:deviceId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  }catch(e){alert('Ingresso audio non disponibile: '+e.message);return}
+  srcNode=ctx.createMediaStreamSource(stream);srcNode.connect(node);$('live').classList.add('on');
+  const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
+  const d=$('dev');d.replaceChildren(...list.map(x=>new Option(x.label||'Ingresso',x.deviceId)));
+  d.value=stream.getAudioTracks()[0].getSettings().deviceId;d.hidden=false;
+}
+$('live').onclick=()=>stream?liveOff():liveOn();
+$('dev').onchange=e=>{liveOn(e.target.value);e.target.blur()};
+
+// ---- MIDI learn ----
+const MKEY='pulso8-midi';let map={};try{map=JSON.parse(localStorage.getItem(MKEY))||{}}catch{}
+let learning=false,pick=null,access=null;const last={};
+for(const [m,el] of [['run',$('run')],['trig',$('trig')],['adv',$('adv')],...steps.map((s,i)=>['step'+i,s.firstChild])]){
+  el.dataset.m=m;el.isButton=true;el.midi=()=>el.click();
+}
+const target=m=>document.querySelector(`[data-m="${m}"]`);
+const say=t=>{$('midimsg').textContent=t};
+function labels(){
+  document.querySelectorAll('[data-cc]').forEach(e=>e.removeAttribute('data-cc'));
+  for(const [k,m] of Object.entries(map)){const [t,ch,n]=k.split(':');target(m)?.setAttribute('data-cc',`${t==='cc'?'CC':'Nota'} ${n} · ch ${+ch+1}`)}
+}
+const saveMap=()=>{try{localStorage.setItem(MKEY,JSON.stringify(map))}catch{};labels()};
+function onMidi(e){
+  const [st,n,v=0]=e.data,type=st&0xf0,ch=st&15;
+  const note=type===0x90&&v>0;
+  if(type!==0xb0&&!note)return;
+  const key=`${note?'note':'cc'}:${ch}:${n}`;
+  if(learning){
+    if(!pick)return;
+    for(const k in map)if(map[k]===pick)delete map[k];
+    map[key]=pick;saveMap();say('Assegnato. Scegli un altro controllo, oppure premi di nuovo MIDI learn per finire.');
+    target(pick).classList.remove('pick');pick=null;last[key]=v;return;
+  }
+  const el=map[key]&&target(map[key]);if(!el)return;
+  // i pulsanti scattano una volta per pressione
+  const press=note||(v>63&&!(last[key]>63));last[key]=v;
+  if(el.isButton){if(press)el.midi()}else if(note&&el.dataset.m[0]==='s'){el.midi(v,true)}else el.midi(v,false);
+}
+async function openMidi(){
+  if(access)return true;
+  if(!navigator.requestMIDIAccess){say('Questo browser non supporta il MIDI: usa Chrome.');return false}
+  try{access=await navigator.requestMIDIAccess()}catch{say('Accesso MIDI negato.');return false}
+  const bind=()=>{for(const i of access.inputs.values())i.onmidimessage=onMidi};
+  access.onstatechange=bind;bind();return true;
+}
+async function setLearn(on){
+  if(on&&!await openMidi())return;
+  learning=on;target(pick)?.classList.remove('pick');pick=null;
+  document.body.classList.toggle('learn',on);$('midi').classList.toggle('on',on);$('midiclr').hidden=!on;
+  say(on?(access.inputs.size?'Clicca un controllo, poi muovi una manopola o premi un tasto del controller. Canc = rimuovi, Esc = fine.':'Nessun controller MIDI trovato: collegalo ora.'):'');
+  labels();fit();drawCables();
+}
+// in learn il clic sceglie il controllo senza azionarlo
+for(const type of ['pointerdown','click','dblclick'])addEventListener(type,e=>{
+  if(!learning)return;const el=e.target.closest?.('[data-m]');if(!el)return;
+  e.preventDefault();e.stopPropagation();
+  if(type!=='pointerdown')return;
+  target(pick)?.classList.remove('pick');pick=el.dataset.m;el.classList.add('pick');
+  say('In attesa del controller…');
+},true);
+addEventListener('keydown',e=>{
+  if(!learning)return;
+  if(e.key==='Escape')setLearn(false);
+  else if((e.key==='Delete'||e.key==='Backspace')&&pick){for(const k in map)if(map[k]===pick)delete map[k];saveMap();say('Assegnazione rimossa.')}
+});
+$('midi').onclick=()=>setLearn(!learning);
+$('midiclr').onclick=()=>{map={};saveMap();say('Tutte le assegnazioni MIDI rimosse.')};
+if(!PLUGIN&&Object.keys(map).length)openMidi();
+
+// il pannello si adatta alla finestra
+const fit=()=>{const m=document.querySelector('main');m.style.zoom=1;m.style.zoom=Math.min(1.5,Math.max(.5,Math.min((innerWidth-24)/m.offsetWidth,(innerHeight-28)/m.offsetHeight)))};
+addEventListener('resize',()=>{fit();drawCables()});fit();drawCables();
+
+// ---- modalita' plugin ----
+if(PLUGIN){
+  const be=window.__JUCE__.backend;
+  for(const id of ['midi','midiclr','live','save','load'])$(id).hidden=true;
+  $('sync').hidden=false;
+  $('sync').onchange=e=>{send('set','sync',+e.target.value);e.target.blur()};
+  const wave=new Float32Array(4096);
+  an={fftSize:4096,getFloatTimeDomainData:b=>b.set(wave)};scope();
+  be.addEventListener('scope',d=>wave.set(d));
+  be.addEventListener('step',v=>{cur=v&7;mark(cur);setRunUI(v>7)});
+  be.addEventListener('state',s=>{
+    s.p.forEach((v,i)=>S.p[i]=Array.isArray(K.find(k=>k[0]===i)[6])?Math.round(v):v);
+    S.pitch=s.pitch;S.vel=s.vel;S.patch={};s.patch.forEach((o,i)=>{if(o>=0)S.patch[i]=o});
+    $('sync').value=s.sync;draws.forEach(f=>f());drawCables();
+  });
+  send('ready');
+}
+
+</script></body></html>

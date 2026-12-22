@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PULSO-8</title>
+<style>
+:root{--txt:#eef1f6;--dim:#8b93a7;--c:#ff9d42}
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+body{background:radial-gradient(1200px 700px at 50% -10%,#262a45,#0a0b12 70%) fixed;color:var(--txt);font:12px/1.3 "Avenir Next",system-ui,sans-serif;min-height:100vh;padding:14px 0}
+main{width:1500px;margin:0 auto;position:relative;display:grid;grid-template-columns:1156px 1fr;column-gap:12px;padding:20px 22px;border-radius:22px;background:linear-gradient(180deg,#1c1e2c,#12131d);border:1px solid #34374d;box-shadow:0 30px 80px #000a,inset 0 1px 0 #ffffff14}
+header,footer,#file{grid-column:1/-1}
+#s-pb{--c:#ffd84d;grid-column:2;grid-row:2/span 4;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto repeat(8,1fr) auto;gap:4px;margin-bottom:12px}
+#s-pb h2,#s-pb #unplug{grid-column:1/-1}
+.screen,.row{grid-column:1}
+.jack{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:9px;cursor:pointer;touch-action:none;font-size:9px;color:var(--dim);text-align:center;text-transform:uppercase}
+.jack i{width:26px;height:26px;border-radius:50%;background:radial-gradient(#000 0 34%,#777d93 36% 52%,#3a3e55 54%);position:relative;z-index:1}
+.jack.out{background:#ffffff14;color:var(--txt)}
+.jack:hover i,.jack.sel i,.jack:focus-visible i{box-shadow:0 0 0 3px var(--c),0 0 12px var(--c)}
+#cables{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:2}
+#cables path{fill:none;stroke-width:5;stroke-linecap:round;opacity:.72}
+
+header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+h1{font-size:30px;font-weight:800;letter-spacing:.22em;background:linear-gradient(90deg,#38e1ff,#b57bff,#ff5d8f,#ff9d42);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1+small{margin-right:auto;color:var(--dim);letter-spacing:.35em;font-size:10px}
+button,select{background:linear-gradient(#2e3145,#222434);color:var(--txt);border:1px solid #42465f;border-radius:9px;padding:9px 15px;font:inherit;font-weight:600;cursor:pointer}
+button:hover,select:hover{border-color:#7a80a3}
+button:focus-visible,select:focus-visible,.dial:focus-visible{outline:2px solid var(--c)}
+button:disabled{opacity:.35;cursor:default}#live.on{background:#ffd84d;color:#1a1502}#dev{max-width:190px}
+#midi.on{background:#38e1ff;color:#04171c}
+.learn [data-m]{outline:1px dashed #38e1ff88;outline-offset:2px;border-radius:9px;cursor:crosshair}
+.learn [data-m].pick{outline:3px solid #38e1ff;box-shadow:0 0 16px #38e1ff}
+.learn [data-m][data-cc]::after{content:attr(data-cc);display:block;font-size:9px;font-weight:700;color:#38e1ff;white-space:nowrap}
+.learn .led[data-cc]::after{color:inherit;margin-left:4px}
+#midimsg{grid-column:1/-1;color:#38e1ff;text-align:center;min-height:16px;font-size:12px}
+[hidden]{display:none!important}select{appearance:none;-webkit-appearance:none;text-align:center}
+#run{min-width:110px}#run.on{background:linear-gradient(#ffb567,#ff7a2f);color:#1a0d02;border-color:#ffc48a;box-shadow:0 0 22px #ff8a3d88}
+.screen{position:relative;margin-bottom:14px}
+canvas{width:100%;height:120px;display:block;border-radius:14px;background:#070910;border:1px solid #2b2f44;box-shadow:inset 0 0 30px #000}
+.row{display:flex;gap:12px;margin-bottom:12px}
+section{--c:#ff9d42;position:relative;border-radius:16px;padding:12px 10px 10px;display:flex;justify-content:space-around;align-items:flex-start;flex-wrap:wrap;gap:12px 4px;align-content:flex-start;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 11%,#191b28),#161824 70%);border:1px solid color-mix(in srgb,var(--c) 30%,#262a3c)}
+section h2{width:100%;font-size:11px;letter-spacing:.3em;color:var(--c);font-weight:700;padding-left:4px}
+#s-osc{--c:#38e1ff}#s-mix{--c:#b57bff}#s-vcf{--c:#ff5d8f}#s-vca{--c:#ff9d42}#s-seq{--c:#7dffb2}
+.k{width:74px;text-align:center}
+.dial{width:58px;height:58px;margin:0 auto 3px;cursor:ns-resize;touch-action:none;border-radius:50%}
+.dial svg{display:block;width:100%;height:100%;overflow:visible}
+.track{fill:none;stroke:#2c3044;stroke-width:4;stroke-linecap:round}
+.val{fill:none;stroke:var(--c);stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--c))}
+.ptr{stroke:#fff;stroke-width:2.6;stroke-linecap:round}
+.k span{display:block;font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.k output{display:block;font-size:11px;font-weight:600;height:15px;font-variant-numeric:tabular-nums}
+.sw{width:94px;text-align:center}
+.sw>span{display:block;font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.seg{display:flex;flex-direction:column;gap:3px;background:#0c0d15;border-radius:9px;padding:3px}
+.seg button{padding:4px 2px;font-size:10px;border:0;background:none;color:var(--dim);border-radius:6px}
+.seg button.on{background:var(--c);color:#0b0c12;box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent)}
+#s-seq{flex:1;flex-wrap:nowrap;gap:8px}
+.step{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;border-radius:12px;background:#0f111b;border:1px solid #252938;transition:border-color .05s}
+.step.now{border-color:var(--c);box-shadow:0 0 18px #7dffb255,inset 0 0 18px #7dffb222}
+.led{width:80%;height:22px;border-radius:7px;cursor:pointer;margin-bottom:6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:#0b0c12;background:color-mix(in srgb,var(--c) calc(var(--v)*70% + 8%),#1c1f2d)}
+.step.now .led{background:#fff;box-shadow:0 0 16px var(--c)}
+#s-vcf .k,#s-vca .k{width:68px}#s-vcf .sw,#s-vca .sw{width:82px}#s-mix .k{width:64px}
+footer{color:var(--dim);margin-top:4px;font-size:11px;text-align:center}
+</style></head><body><main>
+<header><h1>PULSO-8</h1><small>PERCUSSION SYNTH</small>
+<select id="preset" aria-label="Preset"></select>
+<select id="sync" aria-label="Sync con la DAW" hidden><option value="0">Sync: libero</option><option value="1">Sync DAW 1/8</option><option value="2" selected>Sync DAW 1/16</option><option value="3">Sync DAW 1/32</option></select>
+<button id="save">Salva</button><button id="load">Carica</button>
+<button id="midi">MIDI learn</button><button id="midiclr" hidden>Azzera MIDI</button>
+<button id="live">Ingresso audio</button><select id="dev" aria-label="Scheda audio in ingresso" hidden></select>
+<button id="run">▶ Run</button><button id="trig">Trigger</button><button id="adv">Advance</button></header>
+<section id="s-pb"><h2>PATCHBAY</h2><button id="unplug">Stacca tutti</button></section>
+<div class="screen"><canvas id="scope" width="2312" height="240"></canvas></div>
+<div class="row"><section style="flex:1" id="s-osc"><h2>OSCILLATORI</h2></section></div>
+<div class="row"><section style="flex:0 0 236px" id="s-mix"><h2>MIXER</h2></section><section style="flex:8" id="s-vcf"><h2>FILTRO</h2></section><section style="flex:5" id="s-vca"><h2>AMPLI · TEMPO</h2></section></div>
+<div class="row"><section style="flex:1" id="s-seq"></section></div>
+<footer>Trascina le manopole in verticale (Shift = fine, doppio clic = reset) · Spazio: Run/Stop · T: Trigger · A: Advance (a sequencer fermo) · clic sul numero: vai a quello step · Cavi: trascina da un jack all’altro (o due clic), clic su un ingresso collegato per staccarlo</footer>
+<div id="midimsg" role="status"></div>
+<input type="file" id="file" accept=".json" hidden>
+<svg id="cables"></svg>
+</main>
+<script>
+const WASM="__WASM__";
+/*__APP__*/
+</script></body></html>

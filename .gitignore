@@ -1,0 +1,5 @@
+build/
+__pycache__/
+dist/engine.wasm
+tests/dsp
+tests/*.png

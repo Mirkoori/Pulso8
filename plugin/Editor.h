@@ -12,6 +12,8 @@ private:
   void timerCallback() override;
   void handle(const juce::var& message);
   juce::var snapshot() const;
+  void listPresets();
+  juce::Array<juce::var> presets;
   juce::WebBrowserComponent::Options options();
 
   Processor& processor;

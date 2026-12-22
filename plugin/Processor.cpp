@@ -32,6 +32,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout() {
   for (int i = 0; i < 8; ++i) add("vel" + juce::String(i), "Step " + juce::String(i+1) + " Velocity", {0.f, 1.f}, v[i]);
   l.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"sync", 1}, "Sync",
         juce::StringArray{"Libero", "1/8", "1/16", "1/32"}, 2));
+  // parametri, cosi' la DAW li puo' mappare su MIDI o automatizzare
+  l.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"scene", 2}, "Scene",
+        juce::StringArray{"-", "1", "2", "3", "4", "5", "6", "7", "8"}, 0));
+  l.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"chain", 2}, "Scene Chain", false));
   return l;
 }
 }
@@ -48,6 +52,127 @@ Processor::Processor()
     vel[(size_t)i] = state.getRawParameterValue("vel" + juce::String(i));
   }
   sync = state.getRawParameterValue("sync");
+  engine.onStepData = this;
+  engine.onStep = [](void* self, int step) { static_cast<Processor*>(self)->sceneStep(step); };
+}
+
+void Processor::setValue(const juce::String& id, float value) {
+  if (auto* p = state.getParameter(id)) {
+    const float n = p->convertTo0to1(value);
+    if (std::abs(n - p->getValue()) > 1.0e-6f) p->setValueNotifyingHost(n);
+  }
+}
+
+// thread audio, con sceneLock gia' preso
+void Processor::applyScene(int i) {
+  const auto& sc = chain.s[i];
+  if (!sc.used) return;
+  static const auto ids = [] {
+    juce::StringArray a;
+    for (int k = 0; k < p8::NUM_PARAMS; ++k) a.add("p" + juce::String(k));
+    for (int k = 0; k < 8; ++k) a.add("pitch" + juce::String(k));
+    for (int k = 0; k < 8; ++k) a.add("vel" + juce::String(k));
+    return a;
+  }();
+  for (int k = 0; k < p8::SC_PATCH; ++k)
+    if (k >= p8::NUM_PARAMS || p8::inScene(k)) setValue(ids[k], sc.v[k]);
+  for (int k = 0; k < p8::NUM_IN; ++k) patch[(size_t)k] = (int)sc.v[p8::SC_PATCH + k];
+  p8::apply(engine, sc);
+}
+
+void Processor::sceneStep(int step) {
+  if (!wasChain) return;
+  const juce::SpinLock::ScopedTryLockType lock(sceneLock);
+  if (!lock.isLocked()) return;
+  const int i = chain.next(step);
+  if (i < 0) return;
+  applyScene(i);
+  lastScene = i + 1;
+  setValue("scene", (float)lastScene);
+}
+
+void Processor::saveScene(int i) {
+  if (i < 0 || i >= p8::NUM_SCENES) return;
+  p8::Scene sc;
+  sc.used = true;
+  for (int k = 0; k < p8::NUM_PARAMS; ++k) sc.v[k] = params[(size_t)k]->load();
+  for (int k = 0; k < 8; ++k) { sc.v[p8::SC_PITCH + k] = pitch[(size_t)k]->load(); sc.v[p8::SC_VEL + k] = vel[(size_t)k]->load(); }
+  for (int k = 0; k < p8::NUM_IN; ++k) sc.v[p8::SC_PATCH + k] = (float)patch[(size_t)k].load();
+  const juce::SpinLock::ScopedLockType lock(sceneLock);
+  sc.reps = chain.s[i].reps;
+  chain.s[i] = sc;
+}
+
+void Processor::clearScene(int i) {
+  if (i < 0 || i >= p8::NUM_SCENES) return;
+  const juce::SpinLock::ScopedLockType lock(sceneLock);
+  chain.s[i].used = false;
+}
+
+juce::var Processor::scenesToVar() {
+  p8::Scene copy[p8::NUM_SCENES];
+  { const juce::SpinLock::ScopedLockType lock(sceneLock); for (int i = 0; i < p8::NUM_SCENES; ++i) copy[i] = chain.s[i]; }
+  juce::Array<juce::var> list;
+  for (const auto& sc : copy) {
+    juce::Array<juce::var> v;
+    for (float x : sc.v) v.add((double)x);
+    auto* o = new juce::DynamicObject();
+    o->setProperty("used", sc.used); o->setProperty("reps", sc.reps); o->setProperty("v", v);
+    list.add(juce::var(o));
+  }
+  return list;
+}
+
+void Processor::scenesFromVar(const juce::var& list) {
+  p8::Scene copy[p8::NUM_SCENES];
+  for (int i = 0; i < p8::NUM_SCENES && i < list.size(); ++i) {
+    const auto o = list[i];
+    const auto v = o["v"];
+    if (v.size() != p8::SC_SIZE) continue;
+    copy[i].used = (bool)o["used"];
+    copy[i].reps = juce::jlimit(1, 16, (int)o["reps"]);
+    for (int k = 0; k < p8::SC_SIZE; ++k) copy[i].v[k] = (float)v[k];
+  }
+  const juce::SpinLock::ScopedLockType lock(sceneLock);
+  for (int i = 0; i < p8::NUM_SCENES; ++i) chain.s[i] = copy[i];
+}
+
+juce::File Processor::presetFolder() {
+  auto base = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+ #if JUCE_MAC
+  base = base.getChildFile("Application Support");
+ #endif
+  return base.getChildFile("PULSO-8").getChildFile("Preset");
+}
+
+bool Processor::savePreset(const juce::String& name) {
+  const auto safe = juce::File::createLegalFileName(name.trim());
+  if (safe.isEmpty() || !presetFolder().createDirectory()) return false;
+  auto value = [this](const juce::String& id) { return (double)state.getRawParameterValue(id)->load(); };
+  juce::Array<juce::var> p, pi, ve, pa;
+  for (int i = 0; i < p8::NUM_PARAMS; ++i) p.add(value("p" + juce::String(i)));
+  for (int i = 0; i < 8; ++i) { pi.add(value("pitch" + juce::String(i))); ve.add(value("vel" + juce::String(i))); }
+  for (auto& c : patch) pa.add(c.load());
+  auto* o = new juce::DynamicObject();
+  o->setProperty("p", p); o->setProperty("pitch", pi); o->setProperty("vel", ve); o->setProperty("patch", pa);
+  bool any = false;
+  { const juce::SpinLock::ScopedLockType lock(sceneLock); for (const auto& sc : chain.s) any = any || sc.used; }
+  if (any) o->setProperty("scenes", scenesToVar());
+  return presetFolder().getChildFile(safe + ".p8").replaceWithText(juce::JSON::toString(juce::var(o)));
+}
+
+bool Processor::loadPreset(const juce::String& name) {
+  const auto data = juce::JSON::parse(presetFolder().getChildFile(juce::File::createLegalFileName(name) + ".p8"));
+  const auto p = data["p"], pi = data["pitch"], ve = data["vel"], pa = data["patch"];
+  if (p.size() != p8::NUM_PARAMS || pi.size() != 8 || ve.size() != 8 || pa.size() != p8::NUM_IN) return false;
+  setValue("chain", 0.f);
+  setValue("scene", 0.f);
+  for (int i = 0; i < p8::NUM_PARAMS; ++i) if (i != p8::VOLUME) setValue("p" + juce::String(i), (float)p[i]);
+  for (int i = 0; i < 8; ++i) { setValue("pitch" + juce::String(i), (float)pi[i]); setValue("vel" + juce::String(i), (float)ve[i]); }
+  for (int i = 0; i < p8::NUM_IN; ++i) patch[(size_t)i] = (int)pa[i];
+  if (data.hasProperty("scenes")) scenesFromVar(data["scenes"]);
+  updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
+  return true;
 }
 
 bool Processor::isBusesLayoutSupported(const BusesLayout& l) const {
@@ -94,11 +219,36 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
   engine.setHostSync(playing);
   if (playing != hostWasPlaying) { engine.setRun(playing); hostWasPlaying = playing; lastStep = -1000000; }
 
+  // scene: richiamo (interfaccia, MIDI o automazione) e catena
+  const int sceneValue = (int)state.getRawParameterValue("scene")->load();
+  const bool chainOn = state.getRawParameterValue("chain")->load() > 0.5f;
+  {
+    const juce::SpinLock::ScopedTryLockType lock(sceneLock);
+    if (lock.isLocked()) {
+      if (restored.exchange(false)) lastScene = sceneValue;
+      const int wanted = loadRequest.exchange(-1);
+      if (wanted >= 0) { applyScene(wanted); lastScene = wanted + 1; setValue("scene", (float)lastScene); }
+      else if (sceneValue != lastScene) { lastScene = sceneValue; if (sceneValue > 0) applyScene(sceneValue - 1); }
+      if (chainOn && !wasChain) {
+        chain.start(engine.running());
+        if (!engine.running()) engine.rewind();
+      }
+      wasChain = chainOn;
+    }
+  }
+
   int request = runRequest.exchange(-1);
   if (request >= 0 && !playing) engine.setRun(request != 0);
   for (int k = triggers.exchange(0); k > 0; --k) engine.buttonTrigger();
   for (int k = advances.exchange(0); k > 0; --k) engine.buttonAdvance();
   for (const auto m : midi) if (m.getMessage().isNoteOn()) { engine.buttonTrigger(); break; }
+
+  // ogni volta che si riparte la catena ricomincia dalla prima scena
+  if (engine.running() && !wasRunning && wasChain) {
+    const juce::SpinLock::ScopedTryLockType lock(sceneLock);
+    if (lock.isLocked()) { chain.start(false); engine.rewind(); }
+  }
+  wasRunning = engine.running();
 
   int done = 0;
   if (playing) {
@@ -120,6 +270,7 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
   int w = scopeWrite.load();
   for (int i = 0; i < n; ++i) { scope[(size_t)w] = mono[(size_t)i]; w = (w + 1) % scopeSize; }
   scopeWrite = w;
+  wasRunning = engine.running();
   stepInfo = engine.step() + (engine.running() ? 8 : 0);
 }
 
@@ -128,6 +279,7 @@ void Processor::getStateInformation(juce::MemoryBlock& data) {
   juce::StringArray cables;
   for (auto& p : patch) cables.add(juce::String(p.load()));
   tree.setProperty("patch", cables.joinIntoString(","), nullptr);
+  tree.setProperty("scenes", juce::JSON::toString(scenesToVar(), true), nullptr);
   if (auto xml = tree.createXml()) copyXmlToBinary(*xml, data);
 }
 
@@ -136,7 +288,9 @@ void Processor::setStateInformation(const void* data, int size) {
     auto tree = juce::ValueTree::fromXml(*xml);
     auto cables = juce::StringArray::fromTokens(tree.getProperty("patch").toString(), ",", "");
     for (int i = 0; i < p8::NUM_IN; ++i) patch[(size_t)i] = i < cables.size() ? cables[i].getIntValue() : -1;
+    scenesFromVar(juce::JSON::parse(tree.getProperty("scenes").toString()));
     state.replaceState(tree);
+    restored = true;
   }
 }
 

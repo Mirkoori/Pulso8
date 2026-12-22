@@ -7,7 +7,7 @@
 body{background:radial-gradient(1200px 700px at 50% -10%,#262a45,#0a0b12 70%) fixed;color:var(--txt);font:12px/1.3 "Avenir Next",system-ui,sans-serif;min-height:100vh;padding:14px 0}
 main{width:1500px;margin:0 auto;position:relative;display:grid;grid-template-columns:1156px 1fr;column-gap:12px;padding:20px 22px;border-radius:22px;background:linear-gradient(180deg,#1c1e2c,#12131d);border:1px solid #34374d;box-shadow:0 30px 80px #000a,inset 0 1px 0 #ffffff14}
 header,footer,#file{grid-column:1/-1}
-#s-pb{--c:#ffd84d;grid-column:2;grid-row:2/span 4;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto repeat(8,1fr) auto;gap:4px;margin-bottom:12px}
+#s-pb{--c:#ffd84d;grid-column:2;grid-row:2/span 5;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto repeat(8,1fr) auto;gap:4px;margin-bottom:12px}
 #s-pb h2,#s-pb #unplug{grid-column:1/-1}
 .screen,.row{grid-column:1}
 .jack{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:9px;cursor:pointer;touch-action:none;font-size:9px;color:var(--dim);text-align:center;text-transform:uppercase}
@@ -57,12 +57,22 @@ section h2{width:100%;font-size:11px;letter-spacing:.3em;color:var(--c);font-wei
 .led{width:80%;height:22px;border-radius:7px;cursor:pointer;margin-bottom:6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:#0b0c12;background:color-mix(in srgb,var(--c) calc(var(--v)*70% + 8%),#1c1f2d)}
 .step.now .led{background:#fff;box-shadow:0 0 16px var(--c)}
 #s-vcf .k,#s-vca .k{width:68px}#s-vcf .sw,#s-vca .sw{width:82px}#s-mix .k{width:64px}
+#s-scn{--c:#ffd84d;flex-wrap:nowrap;align-items:center;gap:8px}#s-scn h2{width:auto}
+#slots{flex:1;display:flex;gap:6px}.slot{flex:1;display:flex;flex-direction:column;gap:3px}
+.slot button{opacity:.55;font-size:14px}.slot.used button{opacity:1;border-color:var(--c)}
+.slot.cur button{background:var(--c);color:#1a1502;opacity:1}.slot select{padding:2px;font-size:10px}
+.arm .slot button{opacity:1;border-style:dashed}
+#scsave.on,#scclear.on,#chain.on{background:var(--c);color:#1a1502}
+#pform{display:flex;gap:4px}#pname{width:150px;background:#0c0d15;color:var(--txt);border:1px solid #42465f;border-radius:9px;padding:0 10px;font:inherit;user-select:text}
+header{flex-wrap:wrap}
 footer{color:var(--dim);margin-top:4px;font-size:11px;text-align:center}
 </style></head><body><main>
 <header><h1>PULSO-8</h1><small>PERCUSSION SYNTH</small>
 <select id="preset" aria-label="Preset"></select>
 <select id="sync" aria-label="Sync con la DAW" hidden><option value="0">Sync: libero</option><option value="1">Sync DAW 1/8</option><option value="2" selected>Sync DAW 1/16</option><option value="3">Sync DAW 1/32</option></select>
-<button id="save">Salva</button><button id="load">Carica</button>
+<button id="psave">Salva preset</button><button id="pdel" hidden>Elimina</button>
+<span id="pform" hidden><input id="pname" maxlength="40" aria-label="Nome del preset"><button id="pok">OK</button></span>
+<button id="save">Salva file</button><button id="load">Carica file</button>
 <button id="midi">MIDI learn</button><button id="midiclr" hidden>Azzera MIDI</button>
 <button id="live">Ingresso audio</button><select id="dev" aria-label="Scheda audio in ingresso" hidden></select>
 <button id="run">▶ Run</button><button id="trig">Trigger</button><button id="adv">Advance</button></header>
@@ -71,6 +81,7 @@ footer{color:var(--dim);margin-top:4px;font-size:11px;text-align:center}
 <div class="row"><section style="flex:1" id="s-osc"><h2>OSCILLATORI</h2></section></div>
 <div class="row"><section style="flex:0 0 236px" id="s-mix"><h2>MIXER</h2></section><section style="flex:8" id="s-vcf"><h2>FILTRO</h2></section><section style="flex:5" id="s-vca"><h2>AMPLI · TEMPO</h2></section></div>
 <div class="row"><section style="flex:1" id="s-seq"></section></div>
+<div class="row"><section style="flex:1" id="s-scn"><h2>SCENE</h2><div id="slots"></div><button id="scsave">Salva scena</button><button id="scclear">Svuota</button><button id="chain">▶ Avvia scene</button></section></div>
 <footer>Trascina le manopole in verticale (Shift = fine, doppio clic = reset) · Spazio: Run/Stop · T: Trigger · A: Advance (a sequencer fermo) · clic sul numero: vai a quello step · Cavi: trascina da un jack all’altro (o due clic), clic su un ingresso collegato per staccarlo</footer>
 <div id="midimsg" role="status"></div>
 <input type="file" id="file" accept=".json" hidden>

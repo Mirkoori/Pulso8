@@ -19,3 +19,10 @@ macOS (firma locale, non notarizzata): copia `PULSO-8.vst3` in `~/Library/Audio/
 Windows: copia la cartella `PULSO-8.vst3` in `C:\Program Files\Common Files\VST3\`.
 
 Dopo aggiornamenti dell'interfaccia: `python3 build.py` e commit di `dist/PULSO-8.html`.
+
+## Scene e preset
+
+- **Salva scena** e poi un numero da 1 a 8: fotografa step, manopole e cavi (volume e tempo restano generali).
+- Un clic su una scena la richiama. **Avvia scene** le suona in ordine, con le ripetizioni scelte, e ricomincia.
+- **Salva preset**: finisce in "Miei preset", disponibile in tutti i progetti; comprende le scene, se ci sono.
+- In Ableton, per il MIDI mapping aggiungi i parametri "Scene" e "Scene Chain" con Configure.

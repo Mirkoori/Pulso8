@@ -39,8 +39,9 @@ const PSTEPS={'Patch: melodia nel filtro':[0,.25,.58,.25,1,.58,-.17,.83],
  'Web: ritmo che cambia':[0,0,.58,0,-.42,0,.25,1]};
 const $=id=>document.getElementById(id), KEY='pulso8';
 const def=()=>({p:Object.fromEntries(K.map(k=>[k[0],k[5]])),
-  pitch:[0,0,0,0,0,0,0,0],vel:[1,.5,.7,.5,.9,.5,.7,.6],patch:{}});
-let S=def(); try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)S={patch:{},...s}}catch{}
+  pitch:[0,0,0,0,0,0,0,0],vel:[1,.5,.7,.5,.9,.5,.7,.6],patch:{},scenes:emptyScenes()});
+function emptyScenes(){return Array.from({length:8},()=>({used:false,reps:1,v:null}))}
+let S=def(); try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)S={patch:{},scenes:emptyScenes(),...s}}catch{}
 let node,ctx,an,running=false,starting;
 // dentro il plugin JUCE il motore e' in C++: i messaggi vanno al processore
 const PLUGIN=!!window.__JUCE__?.backend;
@@ -111,9 +112,9 @@ async function start(){
     catch{await ctx.audioWorklet.addModule('data:text/javascript,'+encodeURIComponent(src))}
     const wasm=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
     node=new AudioWorkletNode(ctx,'pulso8',{numberOfInputs:1,outputChannelCount:[2],processorOptions:{wasm}});
-    node.port.onmessage=e=>{cur=e.data&7;mark(cur);setRunUI(e.data>7)};
+    node.port.onmessage=e=>{cur=e.data&7;mark(cur);setRunUI(!!(e.data&8));onScene((e.data>>4)-1)};
     an=ctx.createAnalyser();an.fftSize=4096;node.connect(an);an.connect(ctx.destination);
-    pushAll();scope();window.p8={ctx,an};
+    pushAll();pushScenes();scope();window.p8={ctx,an};
   })();
   await starting;return ctx.resume();
 }
@@ -134,21 +135,105 @@ $('run').onclick=toggle;
 $('trig').onclick=async()=>{await start();send('trigger')};
 $('adv').onclick=async()=>{await start();send('advance')};
 addEventListener('keydown',e=>{
-  if(e.repeat||e.metaKey||e.ctrlKey)return;
+  if(e.repeat||e.metaKey||e.ctrlKey||e.target.id==='pname')return;
   if(e.code==='Space'){e.preventDefault();toggle()}
   else if(e.key==='t')$('trig').click();else if(e.key==='a')$('adv').click();
 });
 // i bottoni non devono tenere il focus, altrimenti Spazio li riattiva
 addEventListener('click',e=>e.target.closest('button')?.blur());
-const sel=$('preset');sel.innerHTML='<option value="">Preset suono…</option>'+[['Suoni',n=>!n.includes(':')],['Patchbay',n=>n.startsWith('Patch:')],['Patchbay dal web',n=>n.startsWith('Web:')]]
-  .map(([g,f])=>`<optgroup label="${g}">${Object.keys(P).filter(f).map(n=>`<option value="${n}">${n.replace(/^(Web|Patch): /,'')}</option>`).join('')}</optgroup>`).join('');
-sel.onchange=()=>{const n=sel.value;if(!n)return;const d=def();
+const sel=$('preset'),UKEY='pulso8-presets';
+let mine={};if(!PLUGIN)try{mine=JSON.parse(localStorage.getItem(UKEY))||{}}catch{}
+let myNames=Object.keys(mine).sort(),chosen='';
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function listPresets(){
+  sel.innerHTML='<option value="">Preset suono…</option>'+(myNames.length?`<optgroup label="Miei preset">${myNames.map(n=>`<option value="u:${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`:'')+
+    [['Suoni',n=>!n.includes(':')],['Patchbay',n=>n.startsWith('Patch:')],['Patchbay dal web',n=>n.startsWith('Web:')]]
+    .map(([g,f])=>`<optgroup label="${g}">${Object.keys(P).filter(f).map(n=>`<option value="${n}">${n.replace(/^(Web|Patch): /,'')}</option>`).join('')}</optgroup>`).join('');
+  sel.value=chosen;if(sel.selectedIndex<0)sel.value=chosen='';
+  $('pdel').hidden=!chosen.startsWith('u:');
+}
+sel.onchange=()=>{const n=sel.value;chosen=n;$('pdel').hidden=!n.startsWith('u:');sel.blur();if(!n)return;
+  if(n.startsWith('u:'))return loadMine(n.slice(2));
+  const d=def();
   for(const k of K)if(k[0]!==21&&k[0]!==22)S.p[k[0]]=d.p[k[0]];
-  Object.assign(S.p,P[n]);S.patch={...PP[n]};if(PSTEPS[n])S.pitch=[...PSTEPS[n]];refresh();sel.blur()};
+  Object.assign(S.p,P[n]);S.patch={...PP[n]};if(PSTEPS[n])S.pitch=[...PSTEPS[n]];refresh()};
+const saveMine=()=>{try{localStorage.setItem(UKEY,JSON.stringify(mine))}catch{}};
+function loadMine(name){
+  if(PLUGIN)return send('presetLoad',name);
+  const m=mine[name];if(!m)return;const d=JSON.parse(JSON.stringify(m)),vol=S.p[21];
+  setChain(false);curScene=-1;
+  S={...S,p:{...d.p,21:vol},pitch:d.pitch,vel:d.vel,patch:d.patch,scenes:d.scenes||S.scenes};
+  refresh();pushScenes();drawScenes();
+}
+$('psave').onclick=()=>{const f=$('pform');f.hidden=!f.hidden;if(f.hidden)return;
+  let i=1;while(myNames.includes('Preset '+i))i++;
+  $('pname').value=chosen.startsWith('u:')?chosen.slice(2):'Preset '+i;$('pname').focus();$('pname').select();fit();drawCables()};
+function savePreset(){
+  // stessi caratteri ammessi nei nomi di file
+  const name=$('pname').value.replace(/["#@,;:<>*^|?\\\/]/g,'').trim();if(!name)return;
+  if(PLUGIN)send('presetSave',name);
+  else{const m={p:S.p,pitch:S.pitch,vel:S.vel,patch:S.patch};if(S.scenes.some(s=>s.used))m.scenes=S.scenes;
+    mine[name]=JSON.parse(JSON.stringify(m));saveMine();myNames=Object.keys(mine).sort()}
+  chosen='u:'+name;$('pform').hidden=true;$('pname').blur();listPresets();fit();drawCables();
+}
+$('pok').onclick=savePreset;
+$('pname').onkeydown=e=>{if(e.key==='Enter')savePreset();else if(e.key==='Escape')$('pform').hidden=true};
+$('pdel').onclick=()=>{const name=chosen.slice(2);
+  if(PLUGIN){send('presetDelete',name);myNames=myNames.filter(n=>n!==name)}
+  else{delete mine[name];saveMine();myNames=Object.keys(mine).sort()}
+  chosen='';listPresets()};
+
+// ---- scene ----
+let armScene=null,chainOn=false,curScene=-1;
+const slots=[];
+for(let i=0;i<8;i++){
+  const d=document.createElement('div');d.className='slot';
+  d.innerHTML=`<button data-m="scene${i}">${i+1}</button><select aria-label="Ripetizioni scena ${i+1}">${[1,2,4,8,16].map(n=>`<option value="${n}">×${n}</option>`).join('')}</select>`;
+  $('slots').appendChild(d);slots.push(d);
+  d.firstChild.onclick=()=>pickScene(i);
+  d.lastChild.onchange=e=>{S.scenes[i].reps=+e.target.value;send(...(PLUGIN?['sceneReps',i,S.scenes[i].reps]:['sceneMeta',i,S.scenes[i].used?1:0,S.scenes[i].reps]));persist();e.target.blur()};
+}
+function drawScenes(){
+  slots.forEach((d,i)=>{const s=S.scenes[i];d.classList.toggle('used',s.used);d.classList.toggle('cur',i===curScene&&s.used);d.lastChild.value=s.reps});
+  $('chain').classList.toggle('on',chainOn);$('chain').textContent=chainOn?'■ Ferma scene':'▶ Avvia scene';
+  $('chain').disabled=!chainOn&&!S.scenes.some(s=>s.used);
+}
+const snap=()=>[...K.map((_,i)=>S.p[i]),...S.pitch,...S.vel,...Array.from({length:15},(_,i)=>S.patch[i]??-1)];
+function pushScene(i){const s=S.scenes[i];if(s.v)s.v.forEach((v,k)=>send('sceneValue',i,k,v));send('sceneMeta',i,s.used?1:0,s.reps)}
+function pushScenes(){if(PLUGIN)return;for(let i=0;i<8;i++)pushScene(i);send('chainOn',chainOn?1:0)}
+// copia una scena nei controlli (volume e tempo restano)
+function showScene(i){
+  const v=S.scenes[i].v;K.forEach((_,k)=>{if(k!==21&&k!==22)S.p[k]=v[k]});
+  S.pitch=v.slice(23,31);S.vel=v.slice(31,39);S.patch={};v.slice(39,54).forEach((o,k)=>{if(o>=0)S.patch[k]=o});
+  draws.forEach(f=>f());persist();drawCables();
+}
+function onScene(i){if(i<0||!chainOn||i===curScene||!S.scenes[i].used)return;curScene=i;showScene(i);drawScenes()}
+function arm2(m){armScene=armScene===m?null:m;$('scsave').classList.toggle('on',armScene==='save');$('scclear').classList.toggle('on',armScene==='clear');$('s-scn').classList.toggle('arm',!!armScene)}
+function pickScene(i){
+  const s=S.scenes[i];
+  if(armScene==='save'){
+    s.used=true;curScene=i;
+    if(PLUGIN)send('sceneSave',i);else{s.v=snap();pushScene(i);persist()}
+    arm2(null);
+  }else if(armScene==='clear'){
+    s.used=false;
+    if(PLUGIN)send('sceneClear',i);else{pushScene(i);persist()}
+    arm2(null);
+  }else if(s.used){
+    curScene=i;
+    if(PLUGIN){chainOn=false;send('sceneLoad',i)}else{setChain(false);showScene(i);pushAll()}
+  }
+  drawScenes();
+}
+function setChain(on){chainOn=on;if(on)curScene=-1;send(...(PLUGIN?['chain',on?1:0]:['chainOn',on?1:0]));drawScenes()}
+$('scsave').onclick=()=>arm2('save');
+$('scclear').onclick=()=>arm2('clear');
+$('chain').onclick=async()=>{await start();const on=!chainOn;setChain(on);if(on&&!running){send('run',1);setRunUI(true)}};
+listPresets();drawScenes();
 $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='pulso8-pattern.json';a.click()};
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async e=>{try{const s=JSON.parse(await e.target.files[0].text());
-  const d=def();S={p:{...d.p,...s.p},pitch:s.pitch.slice(0,8),vel:s.vel.slice(0,8),patch:{...s.patch}};refresh()}catch{alert('File non valido')}e.target.value=''};
+  const d=def();setChain(false);curScene=-1;S={p:{...d.p,...s.p},pitch:s.pitch.slice(0,8),vel:s.vel.slice(0,8),patch:{...s.patch},scenes:s.scenes||emptyScenes()};refresh();pushScenes();drawScenes()}catch{alert('File non valido')}e.target.value=''};
 
 // ---- patchbay ----
 const INS=['Trigger','VCA CV','Velocity','VCA decay','Ext audio','VCF decay','Noise level','VCO decay','VCF mod','VCO 1 CV','1>2 FM amt','VCO 2 CV','Tempo','Run/Stop','Adv/Clock'];
@@ -224,7 +309,7 @@ $('dev').onchange=e=>{liveOn(e.target.value);e.target.blur()};
 // ---- MIDI learn ----
 const MKEY='pulso8-midi';let map={};try{map=JSON.parse(localStorage.getItem(MKEY))||{}}catch{}
 let learning=false,pick=null,access=null;const last={};
-for(const [m,el] of [['run',$('run')],['trig',$('trig')],['adv',$('adv')],...steps.map((s,i)=>['step'+i,s.firstChild])]){
+for(const [m,el] of [['run',$('run')],['trig',$('trig')],['adv',$('adv')],['chain',$('chain')],...slots.map((s,i)=>['scene'+i,s.firstChild]),...steps.map((s,i)=>['step'+i,s.firstChild])]){
   el.dataset.m=m;el.isButton=true;el.midi=()=>el.click();
 }
 const target=m=>document.querySelector(`[data-m="${m}"]`);
@@ -294,11 +379,13 @@ if(PLUGIN){
   const wave=new Float32Array(4096);
   an={fftSize:4096,getFloatTimeDomainData:b=>b.set(wave)};scope();
   be.addEventListener('scope',d=>wave.set(d));
-  be.addEventListener('step',v=>{cur=v&7;mark(cur);setRunUI(v>7)});
+  be.addEventListener('step',v=>{cur=v&7;mark(cur);setRunUI(!!(v&8))});
   be.addEventListener('state',s=>{
     s.p.forEach((v,i)=>S.p[i]=Array.isArray(K.find(k=>k[0]===i)[6])?Math.round(v):v);
     S.pitch=s.pitch;S.vel=s.vel;S.patch={};s.patch.forEach((o,i)=>{if(o>=0)S.patch[i]=o});
     $('sync').value=s.sync;draws.forEach(f=>f());drawCables();
+    s.used.forEach((u,i)=>{S.scenes[i].used=!!u;S.scenes[i].reps=s.reps[i]});curScene=s.scene;chainOn=!!s.chain;drawScenes();
+    myNames=[...s.presets];listPresets();
   });
   send('ready');
 }

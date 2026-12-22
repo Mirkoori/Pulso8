@@ -2,7 +2,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
 #include <atomic>
-#include "../engine/engine.hpp"
+#include "../engine/scenes.hpp"
 
 class Processor final : public juce::AudioProcessor {
 public:
@@ -28,6 +28,21 @@ public:
 
   juce::AudioProcessorValueTreeState state;
 
+  // scene: l'interfaccia le salva, il thread audio le carica
+  juce::SpinLock sceneLock;
+  p8::Chain chain;
+  std::atomic<int> loadRequest { -1 };
+  std::atomic<bool> restored { false };
+  void saveScene(int i);
+  void clearScene(int i);
+  // preset dell'utente, su file
+  static juce::File presetFolder();
+  bool savePreset(const juce::String& name);
+  bool loadPreset(const juce::String& name);
+  void setValue(const juce::String& id, float value);
+  juce::var scenesToVar();
+  void scenesFromVar(const juce::var&);
+
   // scambio con l'interfaccia (mai accesso diretto al motore)
   std::array<std::atomic<int>, p8::NUM_IN> patch;
   std::atomic<int> triggers { 0 }, advances { 0 }, runRequest { -1 }, stepInfo { 7 };
@@ -37,6 +52,10 @@ public:
 
 private:
   void render(float* out, const float* in, int numSamples);
+  void applyScene(int i);
+  void sceneStep(int step);
+  int lastScene = 0;
+  bool wasChain = false, wasRunning = false;
   p8::Engine engine;
   std::array<std::atomic<float>*, p8::NUM_PARAMS> params {};
   std::array<std::atomic<float>*, 8> pitch {}, vel {};

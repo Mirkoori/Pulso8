@@ -40,3 +40,11 @@ target_compile_definitions(PULSO8 PUBLIC
 target_link_libraries(PULSO8
   PRIVATE PULSO8_UI juce::juce_audio_utils juce::juce_gui_extra
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
+
+option(PULSO8_TESTS "Compila la prova del plugin" OFF)
+if(PULSO8_TESTS)
+  add_executable(pulso8_test ../tests/plugin.cpp)
+  target_link_libraries(pulso8_test PRIVATE PULSO8)
+  target_include_directories(pulso8_test PRIVATE $<TARGET_PROPERTY:PULSO8,INCLUDE_DIRECTORIES>)
+  target_compile_definitions(pulso8_test PRIVATE $<TARGET_PROPERTY:PULSO8,COMPILE_DEFINITIONS>)
+endif()

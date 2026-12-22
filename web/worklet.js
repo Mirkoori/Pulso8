@@ -11,7 +11,7 @@ class P extends AudioWorkletProcessor{
     const ptr=this.x.process(n);
     const b=new Float32Array(this.x.memory.buffer,ptr,n);
     for(const c of ch)c.set(b);
-    const s=this.x.step()+8*this.x.running();if(s!==this.last){this.last=s;this.port.postMessage(s)}
+    const s=this.x.step()+8*this.x.running()+16*(this.x.scene()+1);if(s!==this.last){this.last=s;this.port.postMessage(s)}
     return true;
   }
 }

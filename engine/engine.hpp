@@ -142,14 +142,18 @@ public:
   bool running() const { return run; }
   void setRun(bool r) { if (r && !run) { clock = 1.f; } run = r; }
   void advance() { pos = (pos+1) & 7; }
+  void rewind() { pos = 7; clock = 1.f; }
+  // chiamata appena prima di ogni passo da clock (usata dalle scene)
+  void (*onStep)(void*, int) = nullptr;
+  void* onStepData = nullptr;
   // pulsanti del pannello: attivi solo a sequencer fermo
   void buttonTrigger() { if (!run) trigger(); }
   void buttonAdvance() { if (!run) advance(); }
   // passo da clock: l'inviluppo parte solo se TRIGGER non ha un cavo (collegamento normalizzato)
   // sync con la DAW: l'host decide quando e quale step suonare
   void setHostSync(bool on) { hostSync = on; }
-  void hostStep(int i) { if (src[I_CLOCK] >= 0) return; pos = i & 7; if (src[I_TRIG] < 0) trigger(); }
-  void clockStep() { advance(); if (src[I_TRIG] < 0) trigger(); }
+  void hostStep(int i) { if (src[I_CLOCK] >= 0) return; if (onStep) onStep(onStepData, i & 7); pos = i & 7; if (src[I_TRIG] < 0) trigger(); }
+  void clockStep() { if (onStep) onStep(onStepData, (pos+1) & 7); advance(); if (src[I_TRIG] < 0) trigger(); }
   void trigger() {
     float v = src[I_VEL] >= 0 ? clampf(cv(I_VEL)/5.f, 0.f, 1.f) : vel[pos];
     pulse = (int)(0.001f*osr);

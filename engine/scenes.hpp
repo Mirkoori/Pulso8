@@ -22,7 +22,11 @@ struct Chain {
     if (cur >= 0 && s[cur].used && ++pass < s[cur].reps) return -1;
     for (int k = 1; k <= NUM_SCENES; ++k) {
       const int j = (cur + k) % NUM_SCENES;
-      if (s[j].used) { cur = j; pass = 0; wait = false; return j; }
+      if (s[j].used) {
+        // se tocca di nuovo alla stessa scena non la ricarica: le modifiche dal vivo restano
+        const bool same = j == cur;
+        cur = j; pass = 0; wait = false; return same ? -1 : j;
+      }
     }
     return -1;
   }
